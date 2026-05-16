@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <title>달팽이의 방 🐌</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0f1923; }
+    ::-webkit-scrollbar { display: none; }
+    @keyframes bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+    @keyframes fadeDown { from{opacity:0;transform:translate(-50%,-10px)} to{opacity:1;transform:translate(-50%,0)} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+    button:active { opacity: .8; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+function lerp(a,b,t){
+  const h=s=>s.replace("#","");
+  const p=h(a),q=h(b);
+  const r=(i)=>Math.round(parseInt(p.slice(i,i+2),16)*(1-t)+parseInt(q.slice(i,i+2),16)*t).toString(16).padStart(2,"0");
+  return `#${r(0)}${r(2)}${r(4)}`;
+}
+
+const MISSIONS_DATA=[
+  {id:1,text:"물 한 잔 마시기 💧",sub:"몸이 먼저야",reward:"스탠드가 켜졌어 🕯️",pts:10},
+  {id:2,text:"커튼 조금 열기 ☀️",sub:"빛은 네 편이야",reward:"커튼이 열렸어 🌤️",pts:10},
+  {id:3,text:"세수하기 🚿",sub:"오늘의 첫 번째 나를 돌보는 일",reward:"창문으로 빛이 들어왔어 🌿",pts:10},
+];
+
+const SHOP_ITEMS=[
+  {id:"lamp",   name:"작은 스탠드",   emoji:"🕯️", cost:20, desc:"어두운 밤도 조금은 밝아져"},
+  {id:"plant",  name:"화분",         emoji:"🌱", cost:30, desc:"작은 초록이 방에 생기를 줘"},
+  {id:"rug",    name:"포근한 러그",   emoji:"🟤", cost:35, desc:"발바닥이 따뜻해지는 느낌"},
+  {id:"books",  name:"책 더미",       emoji:"📚", cost:25, desc:"언젠가 꺼내 읽어도 돼"},
+  {id:"stars",  name:"창가 별 조명",  emoji:"✨", cost:50, desc:"밤에 더 예뻐 보여"},
+  {id:"cushion",name:"달팽이 쿠션",   emoji:"🐌", cost:40, desc:"달팽이 친구가 생겼어"},
+];
+
+const COACH_DATA={
+  veryLow:{title:"많이 힘든 날이구나",msg:"오늘은 이것만 해도 충분해. 정말로.",
+    missions:[{id:"c1",text:"침대에서 기지개 한 번 켜기",pts:15},{id:"c2",text:"물 한 모금 마시기",pts:15},{id:"c3",text:"좋아하는 노래 한 곡 듣기",pts:15}]},
+  low:{title:"조금 무거운 날",msg:"작은 것 하나만. 그것만으로 충분해.",
+    missions:[{id:"c4",text:"창문 근처에 1분 앉기",pts:15},{id:"c5",text:"하늘 5초 바라보기",pts:15},{id:"c6",text:"세수하기",pts:15}]},
+  normal:{title:"평범한 하루",msg:"천천히, 오늘 할 수 있는 것부터.",
+    missions:[{id:"c7",text:"방 한 곳만 정리하기",pts:15},{id:"c8",text:"10분 산책",pts:15},{id:"c9",text:"좋아하는 것 하나 먹기",pts:15}]},
+  good:{title:"조금 나은 날이네",msg:"좋아. 이 에너지, 살살 써보자.",
+    missions:[{id:"c10",text:"5분 산책하기",pts:15},{id:"c11",text:"책 1페이지 읽기",pts:15},{id:"c12",text:"이모지 하나 보내보기",pts:15}]},
+};
+
+const SNAIL_MSGS=["아주 조금씩이면 돼. 🐌","잘하고 있어. 천천히 가도 괜찮아.","달팽이도 결국 목적지에 닿아.","오늘도 여기 있어줘서 고마워.","쉬어가도 돼. 나도 같이 있을게."];
+const CHEER_MSGS=["오늘 정말 잘했어요. 작은 행동들이 방에 빛을 만들었어요.","완벽하지 않아도 괜찮아요. 오늘 움직였다는 것만으로 충분해요.","내일도 큰일을 하지 않아도 돼요. 작은 불 하나만 다시 켜봐요.","오늘의 당신은 멈춰 있지 않았어요. 아주 천천히 앞으로 왔어요.","오늘을 기억해줘서 고마워요. 이 작은 빛, 사라지지 않아요."];
+const RECORD_SAVE_MSGS=["오늘을 남겨줘서 고마워요.","한 줄이면 충분해요. 기록한 것만으로도 한 걸음이에요.","비어 있던 하루에 작은 표시가 생겼어요."];
+const MOODS=["😶","😔","😐","🙂","😊"];
+const MOOD_LABELS=["정말 힘들어","좀 힘들어","그냥 그래","괜찮아","좋아"];
+
+const today=new Date();
+const DUMMY_RECORDS={};
+[-3,-5,-8,-12,-15].forEach(d=>{
+  const dt=new Date(today); dt.setDate(today.getDate()+d);
+  const key=`${dt.getFullYear()}-${dt.getMonth()}-${dt.getDate()}`;
+  DUMMY_RECORDS[key]={mood:Math.floor(Math.random()*5),text:["그냥 침대에서 하루를 시작했다.","조금 움직였다.","오늘은 그냥 그런 날.","작은 것 하나 했다.","괜찮은 하루였다."][Math.floor(Math.random()*5)],missions:Math.floor(Math.random()*4),pts:Math.floor(Math.random()*50)+10};
+});
+
+function Snail({size=80}){
+  return(
+    <svg width={size} height={size*0.7} viewBox="0 0 120 84" fill="none">
+      <ellipse cx="72" cy="44" rx="38" ry="32" fill="#E8C97A" opacity="0.9"/>
+      <ellipse cx="72" cy="44" rx="30" ry="24" fill="#F4DFA0" opacity="0.6"/>
+      <ellipse cx="72" cy="44" rx="18" ry="14" fill="#E8C97A" opacity="0.4"/>
+      <ellipse cx="42" cy="60" rx="28" ry="14" fill="#A8C5A0"/>
+      <ellipse cx="30" cy="62" rx="14" ry="10" fill="#B8D4B0"/>
+      <ellipse cx="18" cy="54" rx="14" ry="13" fill="#B8D4B0"/>
+      <line x1="13" y1="41" x2="8" y2="28" stroke="#8FAF87" strokeWidth="2.5" strokeLinecap="round"/>
+      <line x1="22" y1="40" x2="26" y2="27" stroke="#8FAF87" strokeWidth="2.5" strokeLinecap="round"/>
+      <circle cx="8" cy="27" r="3.5" fill="#6B8F63"/>
+      <circle cx="26" cy="26" r="3.5" fill="#6B8F63"/>
+      <circle cx="13" cy="53" r="2.5" fill="white"/>
+      <circle cx="22" cy="53" r="2.5" fill="white"/>
+      <circle cx="13.8" cy="53.8" r="1.2" fill="#4A6741"/>
+      <circle cx="22.8" cy="53.8" r="1.2" fill="#4A6741"/>
+      <path d="M12 59 Q17.5 63 23 59" stroke="#4A6741" strokeWidth="1.8" strokeLinecap="round" fill="none"/>
+      <path d="M72 30 Q88 30 88 44 Q88 58 72 58 Q58 58 58 44 Q58 36 66 32" stroke="#C8A855" strokeWidth="2" fill="none" strokeLinecap="round"/>
+    </svg>
+  );
+}
+
+function Room({brightness,completed,owned}){
+  const W=lerp("#0f1923","#FFF8EE",brightness);
+  const F=lerp("#1a2535","#E8D5B5",brightness);
+  const Cu=lerp("#1e2d3d","#E8A87C",brightness);
+  const pb=(id)=>owned.includes(id)?Math.max(brightness,0.6):brightness;
+  const hasLamp=owned.includes("lamp")||completed>=1;
+  const hasCurtain=completed>=2;
+  const hasPlant=owned.includes("plant")||completed>=3;
+  const hasRug=owned.includes("rug")||completed>=3;
+  const hasBooks=owned.includes("books");
+  const hasStars=owned.includes("stars");
+  const hasCushion=owned.includes("cushion");
+  return(
+    <svg width="100%" viewBox="0 0 380 300" fill="none" style={{borderRadius:16}}>
+      <rect width="380" height="240" fill={W}/>
+      <rect y="240" width="380" height="60" fill={F}/>
+      {hasRug&&<ellipse cx="190" cy="262" rx="110" ry="20" fill={lerp("#1a2535","#E8C9A0",pb("rug"))} opacity="0.75"/>}
+      <rect x="120" y="35" width="140" height="110" rx="8" fill={lerp("#0d1520","#C8E4F0",brightness)}/>
+      <rect x="120" y="35" width="140" height="110" rx="8" fill="none" stroke={lerp("#1e2d3d","#8BA8B5",brightness)} strokeWidth="5"/>
+      <line x1="190" y1="35" x2="190" y2="145" stroke={lerp("#1e2d3d","#8BA8B5",brightness)} strokeWidth="3"/>
+      <line x1="120" y1="90" x2="260" y2="90" stroke={lerp("#1e2d3d","#8BA8B5",brightness)} strokeWidth="3"/>
+      {completed>=2&&<rect x="122" y="37" width="136" height="106" rx="5" fill={lerp("#162030","#FFF8D0",Math.min(brightness*1.3,1))} opacity="0.55"/>}
+      {hasStars&&[{x:130,y:48},{x:150,y:38},{x:170,y:52},{x:200,y:40},{x:220,y:50},{x:245,y:42}].map((s,i)=>(
+        <circle key={i} cx={s.x} cy={s.y} r="3" fill="#FFE580" opacity="0.9"/>
+      ))}
+      <path d={hasCurtain?"M120,30 Q100,75 108,145 L120,145 L120,30Z":"M120,30 Q148,75 150,145 L120,145 L120,30Z"} fill={Cu} opacity="0.95"/>
+      <path d={hasCurtain?"M260,30 Q280,75 272,145 L260,145 L260,30Z":"M260,30 Q232,75 230,145 L260,145 L260,30Z"} fill={Cu} opacity="0.95"/>
+      <rect x="30" y="200" width="130" height="14" rx="4" fill={lerp("#1a2535","#C4956A",brightness)}/>
+      <rect x="38" y="214" width="8" height="26" rx="3" fill={lerp("#1a2535","#A87850",brightness)}/>
+      <rect x="144" y="214" width="8" height="26" rx="3" fill={lerp("#1a2535","#A87850",brightness)}/>
+      {hasBooks&&[{c:"#E87878",w:40,h:10,x:50,y:190},{c:"#78A8E8",w:32,h:10,x:56,y:181},{c:"#78C878",w:36,h:10,x:52,y:172}].map((b,i)=>(
+        <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} rx="2" fill={lerp("#1a2535",b.c,pb("books"))}/>
+      ))}
+      {hasLamp&&(
+        <g>
+          <rect x="84" y="165" width="5" height="36" rx="2" fill={lerp("#1a2535","#A87850",pb("lamp"))}/>
+          <path d="M89,165 Q114,155 119,165" fill={lerp("#2a3a4a","#F5C842",Math.min(pb("lamp")*1.5,1))} opacity="0.9"/>
+          <ellipse cx="104" cy="175" rx="28" ry="18" fill="#FFF5AA" opacity={Math.max(pb("lamp"),0.3)*0.5}/>
+        </g>
+      )}
+      {hasPlant&&(
+        <g>
+          <rect x="300" y="210" width="34" height="26" rx="4" fill={lerp("#1a2535","#D4845A",pb("plant"))}/>
+          <ellipse cx="317" cy="208" rx="20" ry="9" fill={lerp("#1a2535","#C4845A",pb("plant"))}/>
+          <circle cx="317" cy="196" r="17" fill={lerp("#1a2535","#6BAA74",pb("plant"))}/>
+          <circle cx="308" cy="191" r="10" fill={lerp("#1a2535","#7BBF84",pb("plant"))}/>
+          <circle cx="326" cy="193" r="11" fill={lerp("#1a2535","#5A9E63",pb("plant"))}/>
+        </g>
+      )}
+      {hasCushion&&<ellipse cx="240" cy="256" rx="22" ry="12" fill={lerp("#1a2535","#F4C5A0",pb("cushion"))} opacity="0.9"/>}
+      {brightness<0.3&&[{x:50,y:25},{x:180,y:12},{x:320,y:20},{x:350,y:45}].map((s,i)=>(
+        <circle key={i} cx={s.x} cy={s.y} r="1.5" fill="white" opacity={Math.max(0,0.5-brightness)}/>
+      ))}
+    </svg>
+  );
+}
+
+const btn=(bg,color,extra={})=>({background:bg,color,border:"none",borderRadius:50,padding:"13px 28px",fontSize:14,fontWeight:600,cursor:"pointer",transition:"all 0.2s",...extra});
+
+function Onboarding({onStart}){
+  const [step,setStep]=useState(0);
+  const steps=[
+    {msg:"아주 작은 행동부터\n다시 시작해볼까요?",sub:"이곳은 당신을 평가하지 않아요."},
+    {msg:"하나씩, 천천히,\n다시 밝아질 수 있어요.",sub:"달팽이처럼 — 느리지만 분명히."},
+    {msg:"오늘 가능한 만큼만\n하면 충분해요.",sub:"지금 시작해볼까요?"},
+  ];
+  return(
+    <div style={{minHeight:"100vh",background:"linear-gradient(180deg,#0f1923 0%,#1a2d42 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"32px 24px",gap:28}}>
+      <div style={{textAlign:"center"}}><p style={{margin:"0 0 4px",fontSize:12,color:"#7EB8C9",letterSpacing:2}}>🌙 SLOW STEPS</p><h1 style={{margin:0,fontSize:26,fontWeight:700,color:"white"}}>달팽이의 방</h1></div>
+      <div style={{animation:"bob 2.5s ease-in-out infinite"}}><Snail size={110}/></div>
+      <div style={{background:"rgba(255,255,255,0.07)",borderRadius:20,padding:"24px 28px",textAlign:"center",maxWidth:300,backdropFilter:"blur(8px)"}}>
+        <p style={{margin:"0 0 10px",fontSize:20,fontWeight:600,color:"white",whiteSpace:"pre-line",lineHeight:1.5}}>{steps[step].msg}</p>
+        <p style={{margin:0,fontSize:13,color:"#9BB8C8"}}>{steps[step].sub}</p>
+      </div>
+      <div style={{display:"flex",gap:6}}>{steps.map((_,i)=><div key={i} style={{width:i===step?24:8,height:8,borderRadius:4,background:i===step?"#7EB8C9":"rgba(255,255,255,0.2)",transition:"all 0.3s"}}/>)}</div>
+      {step<steps.length-1
+        ?<button onClick={()=>setStep(s=>s+1)} style={btn("#2A4A5A","#7EB8C9")}>다음 →</button>
+        :<button onClick={onStart} style={btn("#3A6B4A","white")}>시작하기 🌱</button>}
+    </div>
+  );
+}
+
+function Home({lights,setLights,completed,setCompleted,owned}){
+  const [snailMsg,setSnailMsg]=useState(SNAIL_MSGS[0]);
+  const [toast,setToast]=useState(null);
+  const [cheerModal,setCheerModal]=useState(false);
+  const [cheerMsg,setCheerMsg]=useState("");
+  const allDone=completed.length===MISSIONS_DATA.length;
+  const br=completed.length/MISSIONS_DATA.length;
+  const tc=lerp("#8BAABB","#5A4A3A",br);
+  const cardBg=lerp("#1a2d3d","#FFFFFF",br);
+  const showToast=msg=>{setToast(msg);setTimeout(()=>setToast(null),2500);};
+  const complete=m=>{
+    if(completed.includes(m.id))return;
+    const next=[...completed,m.id];
+    setCompleted(next);
+    setLights(p=>p+m.pts+(next.length===MISSIONS_DATA.length?20:0));
+    setSnailMsg(m.reward);
+    showToast(`+${m.pts} 빛 조각 ✨`);
+    setTimeout(()=>setSnailMsg(SNAIL_MSGS[next.length%SNAIL_MSGS.length]),2800);
+  };
+  const openCheer=()=>{setCheerMsg(CHEER_MSGS[Math.floor(Math.random()*CHEER_MSGS.length)]);setCheerModal(true);};
+  return(
+    <div style={{minHeight:"100vh",background:`linear-gradient(180deg,${lerp("#0f1923","#FFF4E6",br)},${lerp("#162030","#FFF9F0",br)})`,padding:"20px 20px 100px",transition:"background 1.2s"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+        <div><p style={{margin:0,fontSize:11,color:tc,opacity:.7}}>Level 0 · 생활 회복</p><h2 style={{margin:0,fontSize:22,fontWeight:700,color:tc}}>오늘의 방 🌙</h2></div>
+        <div style={{textAlign:"right"}}>
+          <div style={{fontSize:13,fontWeight:700,color:lerp("#7EB8C9","#C89040",br)}}>✨ {lights} 빛 조각</div>
+          <div style={{fontSize:11,color:tc,opacity:.6}}>{completed.length}/{MISSIONS_DATA.length} 완료</div>
+        </div>
+      </div>
+      <div style={{borderRadius:16,overflow:"hidden",marginBottom:14,boxShadow:"0 8px 32px rgba(0,0,0,0.25)",position:"relative"}}>
+        <Room brightness={br} completed={completed.length} owned={owned}/>
+        <div style={{position:"absolute",bottom:12,right:16,animation:"bob 2.5s ease-in-out infinite"}}><Snail size={64}/></div>
+        <div style={{position:"absolute",bottom:68,right:14,background:"rgba(255,255,255,0.92)",borderRadius:"14px 14px 4px 14px",padding:"8px 12px",maxWidth:175,fontSize:11,color:"#5A4A3A",lineHeight:1.4,boxShadow:"0 2px 10px rgba(0,0,0,0.08)"}}>{snailMsg}</div>
+      </div>
+      {toast&&<div style={{position:"fixed",top:66,left:"50%",transform:"translateX(-50%)",background:"#6BAA74",color:"white",borderRadius:20,padding:"9px 20px",fontSize:13,fontWeight:600,zIndex:200,animation:"fadeDown .3s ease"}}>{toast}</div>}
+      <p style={{fontSize:13,fontWeight:600,color:tc,margin:"0 0 6px"}}>오늘의 작은 미션</p>
+      <p style={{fontSize:12,color:tc,opacity:.6,margin:"0 0 12px"}}>하나라도 괜찮아. 할 수 있는 것부터 🐌</p>
+      {MISSIONS_DATA.map(m=>{
+        const done=completed.includes(m.id);
+        return(
+          <div key={m.id} onClick={()=>complete(m)} style={{background:done?lerp("#1e3a2a","#E8F5EA",Math.max(br,.5)):cardBg,border:`1.5px solid ${done?lerp("#2a5a3a","#A8D5B0",br):lerp("#2a3f50","#EDE0CC",br)}`,borderRadius:16,padding:"13px 15px",marginBottom:9,cursor:done?"default":"pointer",display:"flex",alignItems:"center",gap:12,transition:"all 0.4s",boxShadow:"0 2px 8px rgba(0,0,0,0.06)"}}>
+            <div style={{width:26,height:26,borderRadius:"50%",background:done?"#6BAA74":lerp("#1e3040","#E8D5C0",br),display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,transition:"background 0.4s",fontSize:15}}>{done?"✓":"○"}</div>
+            <div style={{flex:1}}>
+              <p style={{margin:0,fontSize:14,fontWeight:600,color:done?lerp("#2a5a3a","#3A6B4A",br):tc,textDecoration:done?"line-through":"none"}}>{m.text}</p>
+              <p style={{margin:"2px 0 0",fontSize:11,color:tc,opacity:.6}}>{m.sub}</p>
+            </div>
+            <span style={{fontSize:11,color:tc,opacity:.5}}>+{m.pts}✨</span>
+          </div>
+        );
+      })}
+      {allDone&&(
+        <div style={{marginTop:10,animation:"fadeUp .5s ease"}}>
+          <div style={{background:lerp("#1e3a2a","#F0FAF0",br),borderRadius:16,padding:"14px 18px",marginBottom:10,border:`1px solid ${lerp("#2a5a3a","#C8E8CC",br)}`}}>
+            <p style={{margin:0,fontSize:13,fontWeight:600,color:lerp("#5aaa6a","#3A6B4A",br)}}>🎉 보너스 +20 빛 조각 받았어요!</p>
+            <p style={{margin:"4px 0 0",fontSize:11,color:tc,opacity:.7}}>모든 미션을 해냈을 때만 생기는 특별한 빛이에요.</p>
+          </div>
+          <button onClick={openCheer} style={{...btn("linear-gradient(135deg,#7EB8C9,#6BAA74)","white"),width:"100%",padding:"16px",fontSize:15,borderRadius:18,boxShadow:"0 4px 18px rgba(107,170,116,0.3)"}}>달팽이의 한마디 듣기 🐌</button>
+        </div>
+      )}
+      {cheerModal&&(
+        <div onClick={()=>setCheerModal(false)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.45)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center",padding:24}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:"white",borderRadius:24,padding:"32px 28px",maxWidth:340,width:"100%",textAlign:"center",animation:"fadeUp .4s ease"}}>
+            <div style={{marginBottom:16,animation:"bob 2s ease-in-out infinite"}}><Snail size={80}/></div>
+            <p style={{margin:"0 0 16px",fontSize:17,fontWeight:600,color:"#3A4A3A",lineHeight:1.6}}>"{cheerMsg}"</p>
+            <p style={{margin:"0 0 20px",fontSize:12,color:"#8A9A8A"}}>— 달팽이 코치</p>
+            <button onClick={()=>setCheerModal(false)} style={btn("#F0F9F0","#3A6B4A")}>고마워 🌿</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Coach({lights,setLights}){
+  const [energy,setEnergy]=useState(null);
+  const [coachDone,setCoachDone]=useState([]);
+  const [toast,setToast]=useState(null);
+  const resp=energy?COACH_DATA[energy]:null;
+  const levels=[
+    {key:"veryLow",label:"매우 낮음",emoji:"😶"},{key:"low",label:"낮음",emoji:"😔"},
+    {key:"normal",label:"보통",emoji:"😐"},{key:"good",label:"괜찮음",emoji:"🙂"},
+  ];
+  const showToast=msg=>{setToast(msg);setTimeout(()=>setToast(null),2500);};
+  const completeMission=m=>{
+    if(coachDone.includes(m.id))return;
+    setCoachDone(p=>[...p,m.id]);
+    setLights(p=>p+m.pts);
+    showToast(`+${m.pts} 빛 조각 ✨`);
+  };
+  return(
+    <div style={{minHeight:"100vh",background:"linear-gradient(180deg,#f0f7f4,#fefcf8)",padding:"28px 20px 100px"}}>
+      {toast&&<div style={{position:"fixed",top:20,left:"50%",transform:"translateX(-50%)",background:"#6BAA74",color:"white",borderRadius:20,padding:"9px 20px",fontSize:13,fontWeight:600,zIndex:200,animation:"fadeDown .3s ease"}}>{toast}</div>}
+      <p style={{margin:"0 0 4px",fontSize:11,color:"#7A8A7A",letterSpacing:1}}>AI 루틴 코치</p>
+      <h2 style={{margin:"0 0 18px",fontSize:22,fontWeight:700,color:"#3A4A3A"}}>오늘 에너지가 어때? 🐌</h2>
+      <div style={{background:"white",borderRadius:20,padding:"16px 18px",marginBottom:20,boxShadow:"0 2px 12px rgba(0,0,0,0.05)",display:"flex",gap:14,alignItems:"center"}}>
+        <Snail size={54}/>
+        <div>
+          <p style={{margin:0,fontSize:13,fontWeight:600,color:"#3A4A3A"}}>달팽이 코치</p>
+          <p style={{margin:"4px 0 0",fontSize:12,color:"#6A7A6A",lineHeight:1.5}}>{resp?`"${resp.msg}"`:"\"지금 에너지가 어느 정도야?\n솔직하게 골라줘 💚\""}</p>
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:20}}>
+        {levels.map(lv=>(
+          <button key={lv.key} onClick={()=>setEnergy(lv.key)} style={{background:energy===lv.key?"#6BAA74":"white",border:`2px solid ${energy===lv.key?"#6BAA74":"#E8E8E0"}`,borderRadius:16,padding:"14px 10px",cursor:"pointer",transition:"all .3s",transform:energy===lv.key?"scale(1.04)":"scale(1)"}}>
+            <div style={{fontSize:24,marginBottom:5}}>{lv.emoji}</div>
+            <div style={{fontSize:12,fontWeight:600,color:energy===lv.key?"white":"#5A6A5A"}}>{lv.label}</div>
+          </button>
+        ))}
+      </div>
+      {resp&&(
+        <div style={{animation:"fadeUp .4s ease"}}>
+          <div style={{background:"white",borderRadius:20,padding:"18px",boxShadow:"0 4px 14px rgba(0,0,0,0.05)"}}>
+            <p style={{margin:"0 0 4px",fontSize:15,fontWeight:700,color:"#3A4A3A"}}>추천 미션</p>
+            <p style={{margin:"0 0 14px",fontSize:12,color:"#8A9A8A"}}>추가 미션은 선택이에요. 하지 않아도 괜찮아요.</p>
+            {resp.missions.map(m=>{
+              const done=coachDone.includes(m.id);
+              return(
+                <div key={m.id} style={{background:done?"#F0F9F0":"#F8FAF8",borderRadius:14,padding:"12px 14px",marginBottom:8,display:"flex",alignItems:"center",gap:10,border:`1.5px solid ${done?"#B8D5BC":"#E8EEE8"}`}}>
+                  <span style={{fontSize:16}}>🌿</span>
+                  <span style={{flex:1,fontSize:13,color:done?"#4A7A4A":"#3A5A3A",textDecoration:done?"line-through":"none"}}>{m.text}</span>
+                  {done
+                    ?<span style={{fontSize:11,color:"#6BAA74",fontWeight:600}}>+{m.pts}✨</span>
+                    :<button onClick={()=>completeMission(m)} style={btn("#E8F5EA","#3A6B4A",{padding:"7px 14px",fontSize:12,borderRadius:12})}>해봤어요</button>}
+                </div>
+              );
+            })}
+          </div>
+          <p style={{textAlign:"center",fontSize:12,color:"#9AAA9A",marginTop:12}}>오늘은 이 정도면 충분해요 🐌</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Decorate({lights,setLights,owned,setOwned,completed}){
+  const [toast,setToast]=useState(null);
+  const [warnId,setWarnId]=useState(null);
+  const showToast=msg=>{setToast(msg);setTimeout(()=>setToast(null),2500);};
+  const previewBr=Math.max(completed.length/MISSIONS_DATA.length,0.25);
+  const buy=item=>{
+    if(owned.includes(item.id))return;
+    if(lights<item.cost){setWarnId(item.id);setTimeout(()=>setWarnId(null),2500);return;}
+    setLights(p=>p-item.cost);
+    setOwned(p=>[...p,item.id]);
+    showToast(`방에 작은 온기가 하나 더 생겼어요 🌿`);
+  };
+  return(
+    <div style={{minHeight:"100vh",background:"linear-gradient(180deg,#f7f4f0,#fefcf8)",padding:"28px 20px 100px"}}>
+      {toast&&<div style={{position:"fixed",top:20,left:"50%",transform:"translateX(-50%)",background:"#C89040",color:"white",borderRadius:20,padding:"9px 20px",fontSize:13,fontWeight:600,zIndex:200,animation:"fadeDown .3s ease"}}>{toast}</div>}
+      <p style={{margin:"0 0 4px",fontSize:11,color:"#8A7A6A",letterSpacing:1}}>방 꾸미기</p>
+      <h2 style={{margin:"0 0 4px",fontSize:22,fontWeight:700,color:"#4A3A2A"}}>빛 조각으로 방을 꾸며봐 ✨</h2>
+      <p style={{margin:"0 0 14px",fontSize:12,color:"#8A7A6A"}}>현재 보유: <b style={{color:"#C89040"}}>{lights} 빛 조각</b></p>
+      <div style={{borderRadius:16,overflow:"hidden",marginBottom:18,boxShadow:"0 4px 16px rgba(0,0,0,0.15)"}}>
+        <Room brightness={previewBr} completed={completed.length} owned={owned}/>
+        <div style={{background:"rgba(0,0,0,0.04)",padding:"8px 14px",textAlign:"center"}}>
+          <p style={{margin:0,fontSize:11,color:"#8A7A6A"}}>🏠 아이템을 구매하면 방에 바로 반영돼요</p>
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+        {SHOP_ITEMS.map(item=>{
+          const isOwned=owned.includes(item.id);
+          const canBuy=lights>=item.cost&&!isOwned;
+          return(
+            <div key={item.id} style={{background:"white",borderRadius:18,padding:"16px 14px",border:`1.5px solid ${isOwned?"#B8D5BC":"#EDE8E0"}`,boxShadow:"0 2px 10px rgba(0,0,0,0.05)",display:"flex",flexDirection:"column",gap:8}}>
+              <div style={{fontSize:30,textAlign:"center"}}>{item.emoji}</div>
+              <p style={{margin:0,fontSize:13,fontWeight:700,color:"#3A3A2A",textAlign:"center"}}>{item.name}</p>
+              <p style={{margin:0,fontSize:11,color:"#8A7A6A",textAlign:"center",lineHeight:1.4}}>{item.desc}</p>
+              <p style={{margin:0,fontSize:12,fontWeight:600,color:"#C89040",textAlign:"center"}}>✨ {item.cost} 빛 조각</p>
+              {isOwned
+                ?<div style={{textAlign:"center",fontSize:12,fontWeight:600,color:"#6BAA74",background:"#F0F9F0",borderRadius:10,padding:"7px"}}>🏠 방에 놓임</div>
+                :<button onClick={()=>buy(item)} style={{...btn(canBuy?"#C89040":"#EDE8E0",canBuy?"white":"#A09888",{padding:"9px",borderRadius:12,fontSize:12,width:"100%"})}}>
+                  {canBuy?"방에 놓기":"빛 조각 부족"}
+                </button>}
+              {warnId===item.id&&<p style={{margin:0,fontSize:11,color:"#B06050",textAlign:"center",lineHeight:1.4}}>아직 조금 부족해요. 작은 미션 하나면 곧 놓을 수 있어요 🌿</p>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Record({records,setRecords,completed,lights}){
+  const now=new Date();
+  const [mood,setMood]=useState(null);
+  const [text,setText]=useState("");
+  const [saved,setSaved]=useState(false);
+  const [saveMsg,setSaveMsg]=useState("");
+  const [selDay,setSelDay]=useState(null);
+  const [viewMonth]=useState({y:now.getFullYear(),m:now.getMonth()});
+  const dayKey=(y,m,d)=>`${y}-${m}-${d}`;
+  const todayKey=dayKey(now.getFullYear(),now.getMonth(),now.getDate());
+  const save=()=>{
+    if(mood===null)return;
+    const entry={mood,text,missions:completed.length,pts:lights};
+    setRecords(p=>({...p,[todayKey]:entry}));
+    setSaveMsg(RECORD_SAVE_MSGS[Math.floor(Math.random()*RECORD_SAVE_MSGS.length)]);
+    setSaved(true);
+  };
+  const reset=()=>{setMood(null);setText("");setSaved(false);};
+  const firstDay=new Date(viewMonth.y,viewMonth.m,1).getDay();
+  const daysInMonth=new Date(viewMonth.y,viewMonth.m+1,0).getDate();
+  const calCells=[];
+  for(let i=0;i<firstDay;i++)calCells.push(null);
+  for(let d=1;d<=daysInMonth;d++)calCells.push(d);
+  const selRec=selDay!=null?records[dayKey(viewMonth.y,viewMonth.m,selDay)]:null;
+  return(
+    <div style={{minHeight:"100vh",background:"linear-gradient(180deg,#f5f0fc,#fefcf8)",padding:"28px 20px 100px"}}>
+      <p style={{margin:"0 0 4px",fontSize:11,color:"#8A7A9A",letterSpacing:1}}>감정 기록</p>
+      <h2 style={{margin:"0 0 18px",fontSize:22,fontWeight:700,color:"#3A2A4A"}}>오늘의 마음 기록 🌙</h2>
+      {!saved?(
+        <>
+          <div style={{background:"white",borderRadius:20,padding:"18px",marginBottom:14,boxShadow:"0 2px 10px rgba(0,0,0,0.05)"}}>
+            <p style={{margin:"0 0 12px",fontSize:13,fontWeight:600,color:"#4A3A5A"}}>지금 기분</p>
+            <div style={{display:"flex",justifyContent:"space-around"}}>
+              {MOODS.map((m,i)=>(
+                <button key={i} onClick={()=>setMood(i)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:3,background:"none",border:"none",cursor:"pointer"}}>
+                  <span style={{fontSize:26,filter:mood===i?"none":"grayscale(.6)",transform:mood===i?"scale(1.2)":"scale(1)",transition:"all .2s"}}>{m}</span>
+                  <span style={{fontSize:10,color:mood===i?"#7A5A9A":"#AA9ABB"}}>{MOOD_LABELS[i]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div style={{background:"white",borderRadius:20,padding:"18px",marginBottom:14,boxShadow:"0 2px 10px rgba(0,0,0,0.05)"}}>
+            <p style={{margin:"0 0 8px",fontSize:13,fontWeight:600,color:"#4A3A5A"}}>한 줄 기록 (선택)</p>
+            <textarea value={text} onChange={e=>setText(e.target.value)} placeholder="오늘 어떤 하루였어? 써도 되고, 안 써도 돼." rows={3} style={{width:"100%",border:"1.5px solid #E8E0F0",borderRadius:12,padding:"11px",fontSize:13,color:"#4A3A5A",resize:"none",outline:"none",background:"#FAF8FC",boxSizing:"border-box",lineHeight:1.6}}/>
+          </div>
+          <button onClick={save} disabled={mood===null} style={{...btn("#7A5A9A","white",{width:"100%",opacity:mood===null?.4:1})}}>오늘 기록하기 💜</button>
+        </>
+      ):(
+        <div style={{animation:"fadeUp .5s ease",background:"white",borderRadius:24,padding:"24px",marginBottom:18,boxShadow:"0 4px 18px rgba(122,90,154,0.1)",textAlign:"center",border:"1.5px solid #E8E0F0"}}>
+          <div style={{animation:"bob 2s ease-in-out infinite",display:"inline-block",marginBottom:10}}><Snail size={70}/></div>
+          <p style={{margin:"0 0 8px",fontSize:16,fontWeight:600,color:"#3A2A4A"}}>{saveMsg}</p>
+          <button onClick={reset} style={btn("#F0E8FF","#7A5A9A",{fontSize:13,marginTop:8})}>새로 기록하기</button>
+        </div>
+      )}
+      <div style={{background:"white",borderRadius:20,padding:"18px",marginBottom:14,boxShadow:"0 2px 10px rgba(0,0,0,0.05)"}}>
+        <p style={{margin:"0 0 12px",fontSize:13,fontWeight:600,color:"#4A3A5A"}}>{viewMonth.y}년 {viewMonth.m+1}월</p>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4,textAlign:"center"}}>
+          {["일","월","화","수","목","금","토"].map(d=><div key={d} style={{fontSize:10,color:"#8A7A9A",padding:"4px 0"}}>{d}</div>)}
+          {calCells.map((d,i)=>{
+            if(!d)return<div key={i}/>;
+            const key=dayKey(viewMonth.y,viewMonth.m,d);
+            const hasRec=!!records[key];
+            const isToday=d===now.getDate()&&viewMonth.m===now.getMonth();
+            const isSel=d===selDay;
+            return(
+              <div key={i} onClick={()=>setSelDay(d)} style={{padding:"6px 0",borderRadius:8,cursor:"pointer",background:isSel?"#7A5A9A":isToday?"#F0E8FF":"transparent",position:"relative"}}>
+                <span style={{fontSize:13,fontWeight:isToday?700:400,color:isSel?"white":isToday?"#7A5A9A":"#3A2A4A"}}>{d}</span>
+                {hasRec&&<div style={{width:5,height:5,borderRadius:"50%",background:isSel?"white":"#C89040",margin:"2px auto 0"}}/>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {selDay!=null&&(
+        <div style={{background:"white",borderRadius:20,padding:"18px",boxShadow:"0 2px 10px rgba(0,0,0,0.05)",animation:"fadeUp .3s ease"}}>
+          <p style={{margin:"0 0 12px",fontSize:13,fontWeight:600,color:"#4A3A5A"}}>{viewMonth.m+1}월 {selDay}일의 기록</p>
+          {selRec?(
+            <>
+              <div style={{display:"flex",gap:12,alignItems:"center",marginBottom:10}}>
+                <span style={{fontSize:28}}>{MOODS[selRec.mood]}</span>
+                <div>
+                  <p style={{margin:0,fontSize:12,color:"#8A7A9A"}}>{MOOD_LABELS[selRec.mood]}</p>
+                  {selRec.text&&<p style={{margin:"4px 0 0",fontSize:13,color:"#4A3A5A",fontStyle:"italic"}}>"{selRec.text}"</p>}
+                </div>
+              </div>
+              <div style={{display:"flex",gap:8}}>
+                <div style={{flex:1,background:"#F5F0FC",borderRadius:12,padding:"10px",textAlign:"center"}}>
+                  <p style={{margin:0,fontSize:18,fontWeight:700,color:"#7A5A9A"}}>{selRec.missions}</p>
+                  <p style={{margin:0,fontSize:11,color:"#8A7A9A"}}>미션 완료</p>
+                </div>
+                <div style={{flex:1,background:"#FDF8EC",borderRadius:12,padding:"10px",textAlign:"center"}}>
+                  <p style={{margin:0,fontSize:18,fontWeight:700,color:"#C89040"}}>{selRec.pts}</p>
+                  <p style={{margin:0,fontSize:11,color:"#8A7A9A"}}>빛 조각</p>
+                </div>
+              </div>
+            </>
+          ):(
+            <p style={{fontSize:13,color:"#8A7A9A",lineHeight:1.7}}>이날은 아직 남겨둔 기록이 없어요.<br/>괜찮아요, 비어 있는 날도 하루예요. 🌙</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const NAV=[{id:"home",label:"홈",emoji:"🏠"},{id:"coach",label:"코치",emoji:"🐌"},{id:"decorate",label:"꾸미기",emoji:"✨"},{id:"record",label:"기록",emoji:"🌙"}];
+
+function App(){
+  const [screen,setScreen]=useState("onboarding");
+  const [tab,setTab]=useState("home");
+  const [lights,setLights]=useState(25);
+  const [completed,setCompleted]=useState([]);
+  const [owned,setOwned]=useState([]);
+  const [records,setRecords]=useState(DUMMY_RECORDS);
+  return(
+    <div style={{maxWidth:390,margin:"0 auto",fontFamily:"-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif"}}>
+      {screen==="onboarding"
+        ?<Onboarding onStart={()=>setScreen("main")}/>
+        :(
+          <div style={{position:"relative"}}>
+            {tab==="home"&&<Home lights={lights} setLights={setLights} completed={completed} setCompleted={setCompleted} owned={owned}/>}
+            {tab==="coach"&&<Coach lights={lights} setLights={setLights}/>}
+            {tab==="decorate"&&<Decorate lights={lights} setLights={setLights} owned={owned} setOwned={setOwned} completed={completed}/>}
+            {tab==="record"&&<Record records={records} setRecords={setRecords} completed={completed} lights={lights}/>}
+            <nav style={{position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:390,background:"rgba(255,255,255,0.93)",backdropFilter:"blur(12px)",borderTop:"1px solid rgba(0,0,0,0.06)",display:"flex",justifyContent:"space-around",padding:"8px 0 16px",zIndex:50}}>
+              {NAV.map(n=>(
+                <button key={n.id} onClick={()=>setTab(n.id)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:2,background:"none",border:"none",cursor:"pointer",padding:"4px 10px",opacity:tab===n.id?1:.4,transition:"all .2s"}}>
+                  <span style={{fontSize:21}}>{n.emoji}</span>
+                  <span style={{fontSize:10,fontWeight:tab===n.id?700:500,color:tab===n.id?"#3A5A3A":"#7A7A7A"}}>{n.label}</span>
+                  {tab===n.id&&<div style={{width:18,height:3,borderRadius:2,background:"#6BAA74"}}/>}
+                </button>
+              ))}
+            </nav>
+          </div>
+        )}
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App/>);
+</script>
+</body>
+</html>
